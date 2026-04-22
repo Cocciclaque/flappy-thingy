@@ -1,18 +1,26 @@
 package flappy;
 
-import flappy.models.Bonus;
-import flappy.models.Nuage;
-import flappy.models.Oiseau;
-import flappy.models.Tuyau;
+import flappy.models.*;
 import flappy.utils.Utils;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
+import java.awt.event.*;
+import java.awt.image.AreaAveragingScaleFilter;
+import java.io.Console;
 import java.util.ArrayList;
 
-public class Principal extends Canvas implements KeyListener {
+public class Principal extends Canvas implements KeyListener, MouseListener {
+
+    public class ScorePos{
+        int x,y;
+        long time = System.currentTimeMillis();
+
+        ScorePos(int x, int y){
+            this.x = x;
+            this.y = y;
+        }
+    }
 
     public static final int LARGEUR = 800;
     public static final int HAUTEUR = 600;
@@ -21,11 +29,19 @@ public class Principal extends Canvas implements KeyListener {
     private Oiseau oiseau;
     private Tuyau tuyau;
     private Nuage[] nuages = new Nuage[10];
+    private ArrayList<Projectile> projectiles = new ArrayList<>();
     private ArrayList<Bonus> listeBonus = new ArrayList<>();
+    private ArrayList<ScorePos> scorepos = new ArrayList<>();
 
     private boolean pause = false;
     private int score = 0;
     private int iteration = 0;
+
+    private float speed = 3f;
+
+    private long lastClickTime = 0;
+
+    private final long delay = 500;
 
     public Principal() throws InterruptedException {
 
@@ -39,9 +55,16 @@ public class Principal extends Canvas implements KeyListener {
         fenetre.addKeyListener(this);
 
 
+
+
+
+
         JPanel panel = new JPanel();
+
         panel.add(this);
         fenetre.setContentPane(panel);
+
+        addMouseListener(this);
 
         fenetre.requestFocus();
         this.setFocusable(false);
@@ -57,9 +80,14 @@ public class Principal extends Canvas implements KeyListener {
 
         this.createBufferStrategy(2);
 
+
+
+
         for(int i = 0 ; i < nuages.length ; i++) {
             nuages[i] = new Nuage();
         }
+
+
 
         demarrer();
     }
@@ -68,7 +96,7 @@ public class Principal extends Canvas implements KeyListener {
 
         pause = false;
 
-        oiseau = new Oiseau();
+        oiseau = new Oiseau(Color.RED);
         oiseau.setX(200);
         oiseau.setY(200);
 
@@ -110,6 +138,11 @@ public class Principal extends Canvas implements KeyListener {
                     nuage.dessiner(dessin);
                 }
 
+                for(Projectile projectile : projectiles) {
+                    projectile.deplacement();
+                    projectile.dessiner(dessin);
+                }
+
                 //---- bonus ----
 
                 //on fait apparaitre un bonus toutes les 2 secondes
@@ -127,7 +160,19 @@ public class Principal extends Canvas implements KeyListener {
 
                     if(oiseau.testCollision(bonus)) {
                         score+=100;
+                        scorepos.add(new ScorePos(bonus.getX(), bonus.getY()));
                         bonusTouche.add(bonus);
+                    }
+
+
+                }
+
+                for(ScorePos score : scorepos){
+                    long now = System.currentTimeMillis();
+                    dessin.setColor(Color.BLACK);
+                    dessin.setFont(new Font("Arial", Font.BOLD, 20));
+                    if (now - score.time <= 3000){
+                        dessin.drawString("+200", score.x, score.y);
                     }
                 }
 
@@ -150,6 +195,18 @@ public class Principal extends Canvas implements KeyListener {
                     pause = true;
                 }
 
+                ArrayList<Projectile> indexesHit = new ArrayList<Projectile>();
+
+                for(Projectile projectile : projectiles){
+                    if(tuyau.testCollision(projectile) && tuyau.getLife() > 0){
+                        tuyau.loseLife();
+                        indexesHit.add(projectile);
+                    }
+                }
+
+                for(Projectile index : indexesHit){
+                    projectiles.remove(index);
+                }
                 //---- UI ----
 
                 dessin.setColor(Color.BLACK);
@@ -172,7 +229,11 @@ public class Principal extends Canvas implements KeyListener {
 
         new Principal();
 
+
+
     }
+
+
 
     @Override
     public void keyTyped(KeyEvent e) {
@@ -181,8 +242,16 @@ public class Principal extends Canvas implements KeyListener {
 
     @Override
     public void keyPressed(KeyEvent e) {
+        System.out.println(e);
+        if(e.getKeyCode() == KeyEvent.VK_Q) {
 
+                oiseau.switchDirection(-1);
+
+        }else if (e.getKeyCode() == KeyEvent.VK_D) {
+                oiseau.switchDirection(1);
+        }
     }
+
 
     @Override
     public void keyReleased(KeyEvent e) {
@@ -194,5 +263,35 @@ public class Principal extends Canvas implements KeyListener {
                 oiseau.saut();
             }
         }
+    }
+
+    @Override
+    public void mouseClicked(MouseEvent e) {
+
+        }
+
+    @Override
+    public void mouseEntered(MouseEvent e) {
+
+    }
+
+    @Override
+    public void mouseReleased(MouseEvent e) {
+
+    }
+
+    @Override
+    public void mousePressed(MouseEvent e) {
+        long now = System.currentTimeMillis();
+        if(now - lastClickTime >= delay) {
+            lastClickTime = now;
+            projectiles.add(new Projectile(oiseau.getX(), oiseau.getY(), oiseau.getDirection(), Color.YELLOW));
+        }
+            System.out.println(now);
+    }
+
+    @Override
+    public void mouseExited(MouseEvent e) {
+
     }
 }
